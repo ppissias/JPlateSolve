@@ -28,7 +28,7 @@ For this library:
 
 ## Working rules
 
-The shared working rules are in SpacePixels' [DEVELOPER.md](../SpacePixels/DEVELOPER.md#working-rules) and apply here too: discuss a fix first, do not commit a manual, documentation, or GitHub image that shows observer coordinates, use descriptive code commits and generic documentation commits, don't rewrite history, refer to people as they/them. The two test frames in this repository may keep their `SITELAT`/`SITELONG` cards, but blank them in any copy uploaded to an external service.
+Follow the shared [working rules](../SpacePixels/DEVELOPER.md#working-rules), including when to discuss a proposed fix, how to write commit messages, and how to protect observer coordinates. The two test frames in this repository may keep their `SITELAT`/`SITELONG` cards, but blank them in any copy uploaded to an external service.
 
 Document every new Java type and method with a concise Javadoc, including ownership, units and contracts.
 
