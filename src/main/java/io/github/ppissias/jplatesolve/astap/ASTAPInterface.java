@@ -34,6 +34,12 @@ import java.util.function.Consumer;
 public class ASTAPInterface {
     private static final AtomicInteger WORKERS = new AtomicInteger();
     private static final Set<Path> ACTIVE_STEMS = ConcurrentHashMap.newKeySet();
+    /**
+     * Downsampling options tried in order while ASTAP finds no solution: automatic selection, then 2×2, 1×1, and 3×3
+     * with the default 500 stars. Automatic selection can bin a large frame so coarsely that no solution is found.
+     */
+    private static final List<List<String>> DOWNSAMPLE_ATTEMPTS = List.of(
+            List.of("-z", "0"), List.of("-z", "2"), List.of("-z", "1"), List.of("-z", "3", "-s", "500"));
 
     /** Starts the prepared production command; the solve retains ownership of the returned process. */
     @FunctionalInterface
@@ -79,32 +85,47 @@ public class ASTAPInterface {
             }
             if (!ACTIVE_STEMS.add(stem)) throw new IOException("An ASTAP solve already owns output stem: " + stem);
             SolveFiles files = new SolveFiles(canonicalSource.toString(), stem);
-            LocalProcess process = new LocalProcess();
-            context.onCleanup(outcome -> files.finish(outcome, process));
-            context.onCleanup(outcome -> process.close());
+            List<LocalProcess> processes = new ArrayList<>();
+            context.onCleanup(outcome -> files.finish(outcome, processes));
             files.prepare();
-            context.report(Phase.LAUNCHING, "Starting ASTAP");
-            process.process = launcher.start(new ProcessBuilder(executable.getAbsolutePath(), "-f", source.toString(),
-                    "-ra", hints == null ? "0" : Double.toString(hints.raDegrees() / 15),
-                    "-spd", hints == null ? "90" : Double.toString(hints.decDegrees() + 90),
-                    "-r", hints == null ? "180" : Double.toString(hints.radiusDegrees()), "-z", "0",
-                    "-fov", hints == null ? "0" : Double.toString(hints.imageHeightDegrees()), "-wcs")
-                    .directory(executable.getAbsoluteFile().getParentFile()).redirectErrorStream(true));
-            process.startDrainer();
-            context.report(Phase.SOLVING, "ASTAP is solving");
-            while (!process.process.waitFor(Math.min(100, Math.max(1, context.remaining().toMillis())), TimeUnit.MILLISECONDS)) {
-                process.observeChildren();
+            PlateSolveResult result = null;
+            for (int attempt = 0; attempt < DOWNSAMPLE_ATTEMPTS.size(); attempt++) {
+                List<String> downsample = DOWNSAMPLE_ATTEMPTS.get(attempt);
+                if (attempt > 0) {
+                    // No solution with the earlier choice: remove its result files so the next attempt starts clean.
+                    Files.deleteIfExists(ASTAPSolveResultsReader.sidecarPath(canonicalSource.toString(), ".ini"));
+                    Files.deleteIfExists(ASTAPSolveResultsReader.sidecarPath(canonicalSource.toString(), ".wcs"));
+                }
+                LocalProcess process = new LocalProcess();
+                processes.add(process);
+                context.onCleanup(outcome -> process.close());
+                context.report(Phase.LAUNCHING, attempt == 0 ? "Starting ASTAP"
+                        : "Starting ASTAP again (no solution with earlier downsampling; " + String.join(" ", downsample) + ")");
+                List<String> command = new ArrayList<>(List.of(executable.getAbsolutePath(), "-f", source.toString(),
+                        "-ra", hints == null ? "0" : Double.toString(hints.raDegrees() / 15),
+                        "-spd", hints == null ? "90" : Double.toString(hints.decDegrees() + 90),
+                        "-r", hints == null ? "180" : Double.toString(hints.radiusDegrees())));
+                command.addAll(downsample);
+                command.addAll(List.of("-fov", hints == null ? "0" : Double.toString(hints.imageHeightDegrees()), "-wcs"));
+                process.process = launcher.start(new ProcessBuilder(command)
+                        .directory(executable.getAbsoluteFile().getParentFile()).redirectErrorStream(true));
+                process.startDrainer();
+                context.report(Phase.SOLVING, "ASTAP is solving");
+                while (!process.process.waitFor(Math.min(100, Math.max(1, context.remaining().toMillis())), TimeUnit.MILLISECONDS)) {
+                    process.observeChildren();
+                    context.checkCancelled();
+                }
+                context.report(Phase.READING_RESULT, "Reading ASTAP result");
+                if (!Files.isRegularFile(ASTAPSolveResultsReader.sidecarPath(image, ".ini"))) {
+                    throw new IOException("ASTAP exited with code " + process.process.exitValue()
+                            + " without a result file. " + process.diagnostics());
+                }
+                result = new ASTAPSolveResultsReader(image, context.remaining()).getSolveResult();
                 context.checkCancelled();
-            }
-            context.report(Phase.READING_RESULT, "Reading ASTAP result");
-            if (!Files.isRegularFile(ASTAPSolveResultsReader.sidecarPath(image, ".ini"))) {
-                throw new IOException("ASTAP exited with code " + process.process.exitValue()
-                        + " without a result file. " + process.diagnostics());
-            }
-            PlateSolveResult result = new ASTAPSolveResultsReader(image, context.remaining()).getSolveResult();
-            context.checkCancelled();
-            if (result.isSuccess() && !Files.isRegularFile(ASTAPSolveResultsReader.sidecarPath(image, ".wcs"))) {
-                throw new IOException("ASTAP reported success without producing a WCS file.");
+                if (result.isSuccess() && !Files.isRegularFile(ASTAPSolveResultsReader.sidecarPath(image, ".wcs"))) {
+                    throw new IOException("ASTAP reported success without producing a WCS file.");
+                }
+                if (result.isSuccess()) return result;
             }
             return result;
         });
@@ -137,8 +158,10 @@ public class ASTAPInterface {
             prepared = true;
         }
 
-        private void finish(PlateSolveOperation.Outcome outcome, LocalProcess process) throws IOException {
-            if (!process.stopped()) throw new CleanupException("ASTAP is still alive; output backups retained at " + backup);
+        private void finish(PlateSolveOperation.Outcome outcome, List<LocalProcess> processes) throws IOException {
+            if (processes.stream().anyMatch(process -> !process.stopped())) {
+                throw new CleanupException("ASTAP is still alive; output backups retained at " + backup);
+            }
             try {
                 if (outcome.status() != PlateSolveOperation.Status.SUCCEEDED) {
                     if (prepared) for (Path output : outputs) Files.deleteIfExists(output);

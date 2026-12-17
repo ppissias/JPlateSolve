@@ -20,7 +20,8 @@ public class AstapProcessFixture {
             for (int index = 0; index < 20000; index++) System.out.println("ASTAP fixture diagnostics " + index);
         }
         if (!"missing-wcs".equals(mode)) Files.writeString(image.resolveSibling(stem + ".wcs"), "new-wcs");
-        if ("reject".equals(mode)) {
+        if ("reject".equals(mode)
+                || mode.startsWith("solve-only-z-") && !mode.substring("solve-only-z-".length()).equals(arguments[2])) {
             Files.writeString(image.resolveSibling(stem + ".ini"), "PLTSOLVD=F\nERROR=No solution");
             System.exit(1);
         }
