@@ -51,7 +51,7 @@ Private visibility does not remove metadata from the file. The anonymous login u
 If you are using Gradle, include JPlateSolve in your dependencies:
 ```groovy
 dependencies {
-   implementation 'io.github.ppissias.jplatesolve:jplatesolve:1.0.3'
+   implementation 'io.github.ppissias.jplatesolve:jplatesolve:1.0.4'
 }
 ```
 
@@ -254,7 +254,7 @@ Because the Central Portal does not currently provide an official Gradle publish
 
 Before uploading, make sure your `io.github.ppissias` namespace is verified in the Central Portal.
 
-The full standardized release workflow is documented in [PUBLISHING.md](PUBLISHING.md).
+The full standardized release workflow is documented in [PUBLISHING.md](PUBLISHING.md), and the changes of each version in [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
 ## 📄 License
 

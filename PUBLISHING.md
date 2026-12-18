@@ -44,7 +44,7 @@ What they do:
 
 ## Release flow
 
-1. Update the project version in [build.gradle](build.gradle).
+1. Update the project version in [build.gradle](build.gradle), and describe the changes in [RELEASE_NOTES.md](RELEASE_NOTES.md).
 2. Run `./gradlew test`.
 3. If the project uses external services, run `./gradlew integrationTest`.
 4. Run `./gradlew publishToMavenLocal`.

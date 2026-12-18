@@ -1,6 +1,6 @@
 # Developer guide
 
-How JPlateSolve is built, how its code is organised and the principles it follows. This guide is for developers and coding agents. Planned design work is in [DESIGN-IMPROVEMENTS.md](DESIGN-IMPROVEMENTS.md) and planned functionality in [FEATURE-REQUESTS.md](FEATURE-REQUESTS.md). How to use the library is in [README.md](README.md), and releases in [PUBLISHING.md](PUBLISHING.md).
+How JPlateSolve is built, how its code is organised and the principles it follows. This guide is for developers and coding agents. Planned design work is in [DESIGN-IMPROVEMENTS.md](DESIGN-IMPROVEMENTS.md) and planned functionality in [FEATURE-REQUESTS.md](FEATURE-REQUESTS.md). How to use the library is in [README.md](README.md), releases in [PUBLISHING.md](PUBLISHING.md), and the changes of each version in [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
 Machine-specific paths (tools, test data, scratch folders) are in a git-ignored `LOCAL-ENVIRONMENT.txt` at the repository root (see [AGENTS.md](AGENTS.md)).
 
